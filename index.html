@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Anayat Smooth DJ</title>
+    <style>
+        :root { --bg: #000; }
+        body { 
+            background: var(--bg); color: #fff; font-family: sans-serif; 
+            margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column;
+        }
+
+        /* Smooth RGB Animation using CSS (CPU Friendly) */
+        @keyframes rgbFlow {
+            0% { filter: hue-rotate(0deg); }
+            100% { filter: hue-rotate(360deg); }
+        }
+
+        #visualizer-area {
+            flex-grow: 1; display: flex; align-items: flex-end; justify-content: center;
+            gap: 1px; padding: 0 5px; 
+            animation: rgbFlow 10s linear infinite; /* Rang badalne ka engine */
+        }
+
+        .bar { 
+            flex: 1; background: #00f2ff; /* Base color */
+            min-height: 2px; will-change: height; /* Optimize for Pentium 4 */
+        }
+
+        .bottom-panel {
+            background: #0a0a0a; border-top: 2px solid #222; padding: 10px;
+            display: flex; flex-wrap: wrap; gap: 15px; align-items: center; justify-content: space-around;
+        }
+
+        .control-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+        label { font-size: 9px; color: #00f2ff; font-weight: bold; }
+        input[type="range"] { width: 80px; cursor: pointer; }
+        .btn { padding: 8px 12px; background: #00f2ff; border: none; font-weight: bold; cursor: pointer; font-size: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="visualizer-area">
+        </div>
+
+    <div class="bottom-panel">
+        <button class="btn" onclick="document.getElementById('f').click()">?? OPEN</button>
+        <button class="btn" style="background:#ff0055; color:white;" onclick="togglePlay()">PLAY/PAUSE</button>
+        <input type="file" id="f" style="display:none" accept="audio/*">
+
+        <div class="control-group"><label>BASS</label><input type="range" id="b" min="0" max="40" value="0"></div>
+        <div class="control-group"><label>AMP</label><input type="range" id="g" min="1" max="6" step="0.1" value="1"></div>
+        <div class="control-group"><label>CLARITY</label><input type="range" id="t" min="-10" max="20" value="0"></div>
+    </div>
+
+    <audio id="v"></audio>
+
+    <script>
+        const v = document.getElementById('v'), f = document.getElementById('f'), area = document.getElementById('visualizer-area');
+        const bS = document.getElementById('b'), gS = document.getElementById('g'), tS = document.getElementById('t');
+        let audioCtx, source, ana, bN, gN, tN, bars = [];
+        const n = 96; // Optimized count
+
+        for (let i = 0; i < n; i++) {
+            const bar = document.createElement('div');
+            bar.className = 'bar';
+            area.appendChild(bar);
+            bars.push(bar);
+        }
+
+        function init() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                source = audioCtx.createMediaElementSource(v);
+                ana = audioCtx.createAnalyser();
+                bN = audioCtx.createBiquadFilter();
+                tN = audioCtx.createBiquadFilter();
+                gN = audioCtx.createGain();
+
+                bN.type = "lowshelf"; bN.frequency.value = 60;
+                tN.type = "highshelf"; tN.frequency.value = 3000;
+
+                source.connect(bN).connect(tN).connect(gN).connect(ana).connect(audioCtx.destination);
+                ana.fftSize = 256;
+                render();
+            }
+        }
+
+        f.onchange = function() {
+            init();
+            v.src = URL.createObjectURL(this.files[0]);
+            v.play();
+        };
+
+        function togglePlay() { v.paused ? v.play() : v.pause(); }
+
+        bS.oninput = () => bN.gain.value = bS.value;
+        gS.oninput = () => gN.gain.value = gS.value;
+        tS.oninput = () => tN.gain.value = tS.value;
+
+        function render() {
+            const d = new Uint8Array(ana.frequencyBinCount);
+            ana.getByteFrequencyData(d);
+            for (let i = 0; i < n; i++) {
+                let h = d[i] || 0;
+                bars[i].style.height = (h * 1.1) + 'px';
+            }
+            requestAnimationFrame(render);
+        }
+    </script>
+</body>
+</html>
